@@ -1,0 +1,48 @@
+{
+  "name": "pi-path-links",
+  "version": "0.1.0",
+  "description": "Clickable filesystem paths in Pi assistant messages.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lvadla/pi-path-links.git"
+  },
+  "homepage": "https://github.com/lvadla/pi-path-links#readme",
+  "bugs": {
+    "url": "https://github.com/lvadla/pi-path-links/issues"
+  },
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "file-links"
+  ],
+  "files": [
+    "index.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "marked": "^18.0.11"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}
