@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
 import { getCapabilities, hyperlink } from '@earendil-works/pi-tui'
-import { Marked } from 'marked'
+import { Marked, type Token } from 'marked'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
@@ -36,22 +36,57 @@ function linkProsePaths(text: string): string {
   return result + text.slice(from)
 }
 
-export function linkFilePaths(text: string): string {
+function linkContainer(source: string, content: string, tokens: Token[]): string {
+  const sourceLines = source.split('\n')
+  const contentLines = content.split('\n')
+  if (contentLines.length > sourceLines.length) return source
+  if (contentLines.some((line, i) => !sourceLines[i].endsWith(line))) return source
+
+  const linkedLines = linkBlocks(content, tokens).split('\n')
+  if (linkedLines.length !== contentLines.length) return source
+
+  // Restore the exact quote/list prefixes stripped by the Markdown parser.
+  return sourceLines
+    .map((line, i) =>
+      i < contentLines.length
+        ? line.slice(0, line.length - contentLines[i].length) + linkedLines[i]
+        : line,
+    )
+    .join('\n')
+}
+
+function linkBlock(token: Token): string {
+  if (token.type === 'list') return linkBlocks(token.raw, token.items)
+  if (token.type === 'blockquote' || token.type === 'list_item') {
+    return linkContainer(token.raw, token.text, token.tokens ?? [])
+  }
+
+  let protectedBlock = false
+  markdown.walkTokens([token], (child) => {
+    if (child.type === 'code' || child.type === 'html') protectedBlock = true
+  })
+  if (protectedBlock) return token.raw
+  return linkProsePaths(token.raw)
+}
+
+function linkBlocks(text: string, tokens: Token[]): string {
   let result = '',
     from = 0
-  for (const token of markdown.lexer(text)) {
+  for (const token of tokens) {
+    // Task markers live in the restored prefix, not in the list item's content.
+    if (token.type === 'checkbox') continue
     const start = text.indexOf(token.raw, from)
     // If the parser normalized the source, leave it unchanged rather than guess offsets.
     if (start < 0) return text
 
-    let protectedBlock = false
-    markdown.walkTokens([token], (child) => {
-      if (child.type === 'code' || child.type === 'html') protectedBlock = true
-    })
-    result += text.slice(from, start) + (protectedBlock ? token.raw : linkProsePaths(token.raw))
+    result += text.slice(from, start) + linkBlock(token)
     from = start + token.raw.length
   }
   return result + text.slice(from)
+}
+
+export function linkFilePaths(text: string): string {
+  return linkBlocks(text, markdown.lexer(text))
 }
 
 export default function (pi: ExtensionAPI) {

@@ -207,6 +207,108 @@ test('preserves code and HTML source and rendering, including unfinished blocks'
   )
 })
 
+test('links prose inside lists and quotes without changing their prefixes or code', () => {
+  const containers = [
+    [
+      '- Read `' +
+        path +
+        '`.\n- Commands:\n  ```bash\n  cat ' +
+        path +
+        '\n  ```\n- Read `' +
+        path +
+        '` again.',
+      2,
+    ],
+    [
+      '> Read `' +
+        path +
+        '`.\n>\n> ```ini\n> path = ' +
+        path +
+        '\n> ```\n>\n> Read `' +
+        path +
+        '` again.',
+      2,
+    ],
+    [
+      '1. Outer\n   > - [x] Read `' +
+        path +
+        '`.\n   > - ```bash\n   >   cat ' +
+        path +
+        '\n   >   ```\n   > - Read `' +
+        path +
+        '` again.',
+      2,
+    ],
+    ['> Read `' + path + '`.\n>\n> ```bash\n> cat ' + path, 1],
+    [
+      '> Read `' +
+        path +
+        '`.\n>\n> <pre>\n> ' +
+        path +
+        '\n> </pre>\n>\n> Read `' +
+        path +
+        '` again.',
+      2,
+    ],
+  ]
+  for (const [input, count] of containers) {
+    const actual = linkFilePaths(input)
+    for (const width of [40, 120]) {
+      const calls = []
+      const observedTheme = {
+        ...theme,
+        highlightCode(code, language) {
+          calls.push([code, language])
+          return highlightCode(code, language)
+        },
+      }
+      const originalLines = new tui.Markdown(input, 0, 0, observedTheme).render(width)
+      const baselineCalls = calls.splice(0)
+      const lines = new tui.Markdown(actual, 0, 0, observedTheme).render(width)
+      assert.deepEqual(calls, baselineCalls, 'nested highlighter input remains byte-identical')
+      const cells = lines.flatMap(linkedCells)
+      assert.deepEqual([...new Set(cells.map((cell) => cell.target))], [url])
+      assert.equal(
+        cells
+          .map((cell) => cell.text)
+          .join('')
+          .replace(/\s/g, ''),
+        path.repeat(count),
+        'each prose path is fully linked after wrapping',
+      )
+      if (width === 120) {
+        const plain = (line) => tui.stripTerminalSequences(line).replaceAll('\u00a0', ' ').trimEnd()
+        assert.deepEqual(lines.map(plain), originalLines.map(plain), 'preserve visible prefixes')
+        for (const line of lines.filter((line) => linkedCells(line).length > 0)) {
+          assert(plain(line).includes('Read ' + path), 'only paths in the prose are linked')
+        }
+      }
+    }
+  }
+  // An unfinished nested fence stays protected at every streamed prefix.
+  const streamingContainer = containers[3][0]
+  for (
+    let end = streamingContainer.indexOf('```bash') + 3;
+    end <= streamingContainer.length;
+    end++
+  ) {
+    const input = streamingContainer.slice(0, end)
+    const actual = linkFilePaths(input)
+    const lines = new tui.Markdown(actual, 0, 0, theme).render(120)
+    const linkedLines = lines.filter((line) => linkedCells(line).length > 0)
+    assert.equal(linkedLines.length, 1, 'streaming keeps just the prose link')
+    assert(tui.stripTerminalSequences(linkedLines[0]).includes('Read ' + path))
+    const cells = linkedCells(linkedLines[0])
+    assert.deepEqual([...new Set(cells.map((cell) => cell.target))], [url])
+    assert.equal(cells.map((cell) => cell.text).join(''), path)
+    assert.equal(
+      actual.slice(actual.indexOf('```')),
+      input.slice(input.indexOf('```')),
+      'unfinished code source is untouched',
+    )
+  }
+})
+
 test('keeps adjacent prose outside file links even when the text wraps', () => {
   for (const [input, label = path] of [
     ['Changes in `' + path + '` and its dotfiles package entry are **still uncommitted**.'],

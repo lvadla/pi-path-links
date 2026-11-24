@@ -30,7 +30,7 @@ Only assistant Markdown is transformed. Relative paths, user messages, thinking 
 
 Fenced code blocks of every language, indented code, and unfinished code blocks are preserved byte-for-byte. This keeps hyperlink escapes out of syntax highlighting, including Bash and INI highlighting. Inline backtick paths remain clickable because inline code is not syntax-highlighted.
 
-A list or blockquote containing code or HTML is left unchanged as a whole. Prose before and after it can still receive links. If the parser normalizes source text and its blocks cannot be matched exactly, the whole message is left unchanged.
+Prose inside lists and blockquotes receives links even when the same container contains code or HTML. Code, HTML, list markers, quote prefixes, and indentation remain unchanged. If the parser's source cannot be matched exactly, the affected block is left unchanged.
 
 ## Platform support
 
