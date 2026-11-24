@@ -207,6 +207,50 @@ test('preserves code and HTML source and rendering, including unfinished blocks'
   )
 })
 
+test('keeps adjacent prose outside file links even when the text wraps', () => {
+  for (const [input, label = path] of [
+    ['Changes in `' + path + '` and its dotfiles package entry are **still uncommitted**.'],
+    ['See ' + path + ' and continue reading.'],
+    ['See "' + spaced + '" and continue reading.', spaced],
+    ['See (`' + path + '`), and continue reading.'],
+  ]) {
+    const actual = linkFilePaths(input)
+    const target = pathToFileURL(label).href
+    for (const width of [40, 80, 300]) {
+      const baseline = new tui.Markdown(input, 0, 0, theme).render(width)
+      const rendered = new tui.Markdown(actual, 0, 0, theme).render(width)
+      const visible = (lines) =>
+        lines.map((line) => tui.stripTerminalSequences(line).replaceAll('\u00a0', ' '))
+      assert.equal(
+        visible(rendered).join('').replace(/\s/g, ''),
+        visible(baseline).join('').replace(/\s/g, ''),
+        'same visible wording after wrapping',
+      )
+      assert(
+        rendered.every((line) => tui.visibleWidth(line) <= width),
+        'wrapped lines fit the terminal',
+      )
+      const cells = rendered.flatMap(linkedCells)
+      assert.deepEqual([...new Set(cells.map((cell) => cell.target))], [target])
+      assert.equal(
+        cells
+          .map((cell) => cell.text)
+          .join('')
+          .replace(/\s/g, ''),
+        label.replace(/\s/g, ''),
+        'only the path is clickable, not punctuation or following words',
+      )
+      if (width === 300) {
+        assert.equal(cells.map((cell) => cell.text).join(''), label, 'separator is unlinked')
+        assert.deepEqual(
+          visible(rendered).map((line) => line.trimEnd()),
+          visible(baseline).map((line) => line.trimEnd()),
+        )
+      }
+    }
+  }
+})
+
 test('links home paths without extending them into terminal row padding', () => {
   const target = pathToFileURL(resolve(homedir(), 'dev/github/pi-path-links') + '/').href
   const label = '~/dev/github/pi-path-links/'
@@ -223,4 +267,8 @@ test('links home paths without extending them into terminal row padding', () => 
 test('keeps Ghostty from extending links through its automatic path detection', () => {
   // Pi can report explicit link cells, but not the links Ghostty detects on its own.
   assert.equal(tui.stripTerminalSequences(linkFilePaths(path)), path + '\u00a0')
+  assert.equal(
+    tui.stripTerminalSequences(linkFilePaths('See ' + path + ' for details.')),
+    'See ' + path + '\u00a0for details.',
+  )
 })

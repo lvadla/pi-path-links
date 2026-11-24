@@ -19,6 +19,7 @@ Run `/reload` in Pi after installing. Normal package loading is sufficient; no e
 - Recognizes absolute and `~/` filesystem paths, including directories and quoted paths with spaces.
 - Keeps trailing punctuation outside link targets.
 - Preserves visible wording and existing hyperlinks.
+- Replaces the separator space after generated links with an unlinked non-breaking space (U+00A0), so terminal auto-detection stops before following prose.
 - Adds an unlinked end-of-line boundary so terminal auto-detection does not extend links into blank padding.
 - Uses Pi's display-only Markdown transformer: session data and model context remain unchanged.
 - Leaves code blocks and HTML untouched; uses `marked` to identify Markdown blocks.

@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url'
 const markdown = new Marked()
 const pathPattern =
   /\x1b\]8;[\s\S]*?\x1b\]8;;(?:\x07|\x1b\\)|!?\[[^\]\n]*\]\([^\n]*?\)|\b[a-z][a-z\d+.-]*:[^\s<>`]+|((?<=[`"'])(?:~\/|\/)[^`"'\r\n]+(?=[`"'])|(?<![\w/~])(?:~\/|\/)[^\s`"'<>\[\](){}]+)/gi
+const linkBoundary = /^([`"'*_.,;:!?)\]}]*)(?:([ \t]*)(?=\n|$)| )/
 
 function* findPaths(text: string) {
   for (const match of text.matchAll(pathPattern)) {
@@ -25,10 +26,12 @@ function linkProsePaths(text: string): string {
     result +=
       text.slice(from, path.start) + hyperlink(path.label, path.url).replaceAll('\x1b\\', '\x07')
     from = path.start + path.label.length
-    const boundary = /^[`"'*_.,;:!?)\]}]*[ \t]*(?=\n|$)/.exec(text.slice(from))
+    const boundary = linkBoundary.exec(text.slice(from))
     if (!boundary) continue
-    result += boundary[0] + '\u00a0'
-    from += boundary[0].length
+    // Replace a prose separator, or append an unlinked boundary before row padding.
+    const [consumed, punctuation, endOfLineWhitespace = ''] = boundary
+    result += punctuation + endOfLineWhitespace + '\u00a0'
+    from += consumed.length
   }
   return result + text.slice(from)
 }
